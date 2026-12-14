@@ -2,15 +2,18 @@ name: Build Android APK
 
 on:
   push:
-    branches: [ main, master ]
+    branches:
+      - main
+      - master
   pull_request:
-    branches: [ main, master ]
+    branches:
+      - main
+      - master
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -18,39 +21,25 @@ jobs:
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
-          distribution: 'temurin'
+          java-version: "17"
+          distribution: "temurin"
 
       - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: "8.7"
 
-      - name: Ensure Gradle root files & Build APK
+      - name: Ensure Gradle files and build APK
         run: |
-          ls -la
-          TARGET_DIR="."
           if [ ! -f "settings.gradle" ]; then
-            FOUND=$(find . -maxdepth 3 -name "settings.gradle" -o -name "build.gradle" | head -n 1)
-            if [ -n "$FOUND" ]; then
-              TARGET_DIR=$(dirname "$FOUND")
-            fi
-          fi
-          cd "$TARGET_DIR"
-          if [ ! -f "settings.gradle" ]; then
-            cat << 'EOF' > settings.gradle
-pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-rootProject.name = "MyDecompiler"
-include ':app'
-EOF
+            printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositories { google(); mavenCentral() } }\nrootProject.name = "MyDecompiler"\ninclude \x27:app\x27\n' > settings.gradle
           fi
           if [ ! -f "build.gradle" ]; then
-            echo "plugins { id 'com.android.application' version '8.5.2' apply false }" > build.gradle
+            printf 'plugins { id \x27com.android.application\x27 version \x278.5.2\x27 apply false }\n' > build.gradle
           fi
           gradle assembleDebug --stacktrace
-          mkdir -p "$GITHUB_WORKSPACE/out_apk"
-          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/out_apk/MyDecompiler-debug.apk"
+          mkdir -p out_apk
+          cp app/build/outputs/apk/debug/app-debug.apk out_apk/MyDecompiler-debug.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
