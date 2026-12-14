@@ -26,11 +26,28 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Find Gradle Root & Build Debug APK
+      - name: Ensure Gradle root files & Build APK
         run: |
-          GRADLE_DIR=$(dirname "$(find . -maxdepth 3 -name 'settings.gradle' | head -n 1)")
-          echo "Found Gradle project in: $GRADLE_DIR"
-          cd "$GRADLE_DIR"
+          ls -la
+          TARGET_DIR="."
+          if [ ! -f "settings.gradle" ]; then
+            FOUND=$(find . -maxdepth 3 -name "settings.gradle" -o -name "build.gradle" | head -n 1)
+            if [ -n "$FOUND" ]; then
+              TARGET_DIR=$(dirname "$FOUND")
+            fi
+          fi
+          cd "$TARGET_DIR"
+          if [ ! -f "settings.gradle" ]; then
+            cat << 'EOF' > settings.gradle
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+rootProject.name = "MyDecompiler"
+include ':app'
+EOF
+          fi
+          if [ ! -f "build.gradle" ]; then
+            echo "plugins { id 'com.android.application' version '8.5.2' apply false }" > build.gradle
+          fi
           gradle assembleDebug --stacktrace
           mkdir -p "$GITHUB_WORKSPACE/out_apk"
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/out_apk/MyDecompiler-debug.apk"
